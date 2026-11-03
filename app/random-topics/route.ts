@@ -24,11 +24,23 @@ function isTopicsResponse(value: unknown): value is TopicsResponse {
 }
 
 export async function GET() {
-  const backendBase = (
-    process.env.NEXT_PUBLIC_BACKEND_URL ?? ''
+  const rawBase = (
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    'http://host.docker.internal:8001'
   ).replace(/\/+$/, '');
 
-  if (backendBase) {
+  const candidateBases = [rawBase];
+  if (rawBase.includes('127.0.0.1') || rawBase.includes('localhost')) {
+    candidateBases.push(
+      rawBase
+        .replace('127.0.0.1', 'host.docker.internal')
+        .replace('localhost', 'host.docker.internal')
+    );
+  }
+
+  for (const backendBase of candidateBases) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2_000);
 
@@ -55,7 +67,7 @@ export async function GET() {
         }
       }
     } catch {
-      // Backend is unavailable, timed out, or returned invalid JSON
+      // Backend is unavailable, timed out, or returned invalid JSON; try next candidate
     } finally {
       clearTimeout(timeoutId);
     }

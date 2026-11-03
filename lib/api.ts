@@ -248,7 +248,12 @@ let cachedWorkingBaseUrl: string | null = null;
 export function getCandidateBaseUrls(): string[] {
   if (cachedWorkingBaseUrl) return [cachedWorkingBaseUrl];
 
-  const raw = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+  const raw = (
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    ''
+  ).replace(/\/+$/, '');
   const candidates: string[] = [];
 
   // In a browser, the same-origin Next.js rewrite is generally the most reliable.
@@ -258,19 +263,50 @@ export function getCandidateBaseUrls(): string[] {
 
   if (raw) {
     if (raw.includes('host.docker.internal')) {
-      candidates.push(raw.replace('host.docker.internal', 'localhost'));
-      candidates.push(raw.replace('host.docker.internal', '127.0.0.1'));
-      candidates.push('/api/backend');
-      candidates.push(raw);
+      if (typeof window !== 'undefined') {
+        candidates.push(raw.replace('host.docker.internal', 'localhost'));
+        candidates.push(raw.replace('host.docker.internal', '127.0.0.1'));
+        candidates.push('/api/backend');
+        candidates.push(raw);
+      } else {
+        candidates.push(raw);
+        candidates.push(raw.replace('host.docker.internal', 'localhost'));
+        candidates.push(raw.replace('host.docker.internal', '127.0.0.1'));
+      }
+    } else if (raw.includes('localhost') || raw.includes('127.0.0.1')) {
+      if (typeof window === 'undefined') {
+        candidates.push(
+          raw
+            .replace('localhost', 'host.docker.internal')
+            .replace('127.0.0.1', 'host.docker.internal')
+        );
+        candidates.push(raw);
+      } else {
+        candidates.push(raw);
+        candidates.push('/api/backend');
+        candidates.push(
+          raw
+            .replace('localhost', 'host.docker.internal')
+            .replace('127.0.0.1', 'host.docker.internal')
+        );
+      }
     } else {
       candidates.push(raw);
       candidates.push('/api/backend');
     }
   } else {
-    candidates.push('/api/backend');
-    candidates.push('http://localhost:8001');
-    candidates.push('http://127.0.0.1:8001');
-    candidates.push('http://localhost:8000');
+    if (typeof window !== 'undefined') {
+      candidates.push('/api/backend');
+      candidates.push('http://localhost:8001');
+      candidates.push('http://127.0.0.1:8001');
+      candidates.push('http://host.docker.internal:8001');
+      candidates.push('http://localhost:8000');
+    } else {
+      candidates.push('http://host.docker.internal:8001');
+      candidates.push('http://localhost:8001');
+      candidates.push('http://127.0.0.1:8001');
+      candidates.push('http://localhost:8000');
+    }
   }
 
   return Array.from(new Set(candidates));
@@ -280,7 +316,10 @@ export function getApiBaseUrl(): string {
   if (cachedWorkingBaseUrl) return cachedWorkingBaseUrl;
 
   return (
-    process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000'
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    'http://host.docker.internal:8001'
   ).replace(/\/+$/, '');
 }
 

@@ -18,20 +18,46 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Resolve backend URL
-  const backendBaseUrl = (
+  const rawBase = (
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
-    'http://localhost:8000'
+    'http://host.docker.internal:8001'
   ).replace(/\/+$/, '');
 
+  const candidateBases = [rawBase];
+  if (rawBase.includes('127.0.0.1') || rawBase.includes('localhost')) {
+    candidateBases.push(
+      rawBase
+        .replace('127.0.0.1', 'host.docker.internal')
+        .replace('localhost', 'host.docker.internal')
+    );
+  }
+
   try {
-    // 3. Proxy POST request to backend with X-Graph-API-Key header
-    const backendRes = await fetch(`${backendBaseUrl}/graph/rebuild`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Graph-API-Key': secretKey,
-      },
-    });
+    let backendRes: Response | null = null;
+    let lastError: unknown = null;
+
+    for (const backendBaseUrl of candidateBases) {
+      try {
+        // 3. Proxy POST request to backend with X-Graph-API-Key header
+        const res = await fetch(`${backendBaseUrl}/graph/rebuild`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Graph-API-Key': secretKey,
+          },
+        });
+        backendRes = res;
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!backendRes) {
+      throw lastError || new Error('Failed to contact backend rebuild service');
+    }
 
     const responseBody = await backendRes.json().catch(() => ({
       status: backendRes.ok ? 'success' : 'error',

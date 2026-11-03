@@ -3,21 +3,47 @@ import { NextRequest } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const backendBase =
+  const rawBase =
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL?.replace(/\/+$/, '') ||
     'http://host.docker.internal:8001';
-  const backendUrl = `${backendBase}/ask`;
+
+  const candidateBases = [rawBase];
+  if (rawBase.includes('127.0.0.1') || rawBase.includes('localhost')) {
+    candidateBases.push(
+      rawBase
+        .replace('127.0.0.1', 'host.docker.internal')
+        .replace('localhost', 'host.docker.internal')
+    );
+  }
 
   try {
     const body = await req.json();
 
-    const backendResponse = await fetch(backendUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let backendResponse: Response | null = null;
+    let lastError: unknown = null;
+
+    for (const base of candidateBases) {
+      try {
+        const backendUrl = `${base}/ask`;
+        const res = await fetch(backendUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+        backendResponse = res;
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!backendResponse) {
+      throw lastError || new Error('Backend connection error');
+    }
 
     if (!backendResponse.ok) {
       const errorText = await backendResponse.text();

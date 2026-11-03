@@ -16,20 +16,29 @@ export function getCandidateEndpoints(customEndpoint?: string): string[] {
     endpoints.push(process.env.NEXT_PUBLIC_CHAT_API_URL);
   }
 
-  // 3. From NEXT_PUBLIC_BACKEND_URL
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+  // 3. From NEXT_PUBLIC_BACKEND_URL or INTERNAL_BACKEND_URL
+  const backendUrl =
+    process.env.INTERNAL_BACKEND_URL ||
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_BACKEND_URL;
   if (backendUrl) {
     const base = backendUrl.replace(/\/+$/, '');
     if (base.includes('host.docker.internal')) {
       endpoints.push(`${base.replace('host.docker.internal', 'localhost')}/ask`);
       endpoints.push(`${base.replace('host.docker.internal', '127.0.0.1')}/ask`);
       endpoints.push(`${base}/ask`);
+    } else if (base.includes('localhost') || base.includes('127.0.0.1')) {
+      endpoints.push(`${base}/ask`);
+      endpoints.push(
+        `${base.replace('localhost', 'host.docker.internal').replace('127.0.0.1', 'host.docker.internal')}/ask`
+      );
     } else {
       endpoints.push(`${base}/ask`);
     }
   }
 
   // 4. Common local backend ports
+  endpoints.push('http://host.docker.internal:8001/ask');
   endpoints.push('http://localhost:8001/ask');
   endpoints.push('http://127.0.0.1:8001/ask');
   endpoints.push('http://localhost:8000/ask');

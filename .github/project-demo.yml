@@ -1,0 +1,6 @@
+title: LLM Wiki Graph
+description: An AI-assisted, Markdown-native knowledge management and decision-execution platform built on Obsidian Note, and a web-based knowledge graph visualizer. The accumulated knowledge and human decision-making is written in Markdown and maintained by AI agent. The interconnected Markdown notes are visulized into an exploratory knowledge graph.
+tags: ["Next.js", "FastAPI", "AWS Lambda"]
+githubLink: https://github.com/ShunDa002/animation-chatbot
+video: https://youtu.be/ynaXVkvkrjo
+demo: https://wiki-graph.tay-shon-da1.workers.dev/
